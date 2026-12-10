@@ -110,6 +110,9 @@ label.f{display:block;font-size:13px;color:var(--sub);margin:12px 0 5px}
 .leaf .ln{height:1px;background:#b4c3e3;margin:2px 10px 4px}
 .leaf .nm{font-size:12px;font-weight:700;color:#24304f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px}
 .leaf.out{opacity:.4}
+.leaf.ph{background:#fff6ef;border:1.5px dashed #f08a4b}
+.leaf.ph .phn{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11.5px;font-weight:700;color:#e8591a;line-height:1.5}
+.leaf.ph.filled .no{color:#e8591a}.leaf.ph.filled .ln{background:#f4b896}
 .leaf.win{background:#fff3d6;border-color:var(--gold);box-shadow:0 0 0 2px #f4a62a55}
 .leaf .byetag{position:absolute;right:-5px;top:-9px;background:var(--gold);color:#3a2800;font-size:10px;padding:1px 6px;border-radius:99px;font-family:var(--title-font)}
 .node{position:absolute;width:28px;height:28px;border-radius:50%;color:#fff;font-family:var(--title-font);font-size:13px;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%);border:0;cursor:pointer;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.2)}
@@ -293,7 +296,31 @@ function makeT(ids){ return { teamIds: ids.slice(), order: ids.slice(), byeIdx: 
 function oddRounds(n){ let c = 0; while (n > 1) { if (n % 2) c++; n = Math.ceil(n / 2); } return c; }
 function itemLabel(it){ return it.team ? lbl(it.team) : (it.match.no + '경기 승자'); }
 
+/* 패자 재편입 9팀: 그림 그대로의 고정 구조 (12경기). 2·3·4·5경기 패자가 다시 올라와요 */
+function buildL9(T){
+  const ids = T.order, M = {};
+  const defs = [[1,{loser:5},{team:0}],[2,{team:1},{team:2}],[3,{team:3},{team:4}],[4,{team:5},{team:6}],[5,{team:7},{team:8}],
+    [6,{m:1},{m:2}],[7,{m:3},{loser:4}],[8,{m:4},{loser:3}],[9,{m:5},{loser:2}],[10,{m:6},{m:7}],[11,{m:8},{m:9}],[12,{m:10},{m:11}]];
+  defs.forEach(([no]) => { const r = no <= 5 ? 0 : no <= 9 ? 1 : no <= 11 ? 2 : 3; M[no] = { r, i: no, key: 'L' + no, no, deps: [] }; });
+  const cv = it => it.team != null ? { team: ids[it.team] } : it.m ? { match: M[it.m] } : { loser: it.loser, lm: M[it.loser] };
+  defs.forEach(([no, x, y]) => { M[no].x = cv(x); M[no].y = cv(y); });
+  const winOf = m => {
+    if (m._d) return m.win; m._d = true;
+    const val = it => it.team ? it.team : it.match ? winOf(it.match) : (winOf(it.lm), it.lm.lose);
+    m.a = val(m.x); m.b = val(m.y); m.res = T.results[m.key] || null;
+    m.win = (m.res && m.a && m.b && m.res.w) ? (m.res.w === 'a' ? m.a : m.b) : null;
+    m.lose = m.win ? (m.win === m.a ? m.b : m.a) : null;
+    return m.win;
+  };
+  defs.forEach(([no]) => winOf(M[no]));
+  defs.forEach(([no]) => [M[no].x, M[no].y].forEach(it => { const s = it.match || it.lm; if (s) s.deps.push(M[no]); if (it.loser) it.id = it.lm.lose; }));
+  const rounds = [[], [], [], []]; defs.forEach(([no]) => rounds[M[no].r].push(M[no]));
+  const losers = new Set(); defs.forEach(([no]) => { if (![2,3,4,5].includes(no) && M[no].lose) losers.add(M[no].lose); });
+  return { rounds, R: 4, final: M[12], champion: M[12].win, losers, total: 12, l9: true };
+}
+
 function buildBracket(T){
+  if (T.kind === 'L9') return buildL9(T);
   let items = T.order.map(id => ({ team: id }));
   const rounds = []; let num = 0, k = 0, r = 0;
   while (items.length > 1) {
@@ -323,7 +350,7 @@ function buildBracket(T){
   return { rounds, R, final: fin, champion: fin.win, losers, total: num };
 }
 function roundNameB(B, r){ return r === B.R - 1 ? '결승' : r === B.R - 2 ? '준결승' : (r + 1) + '라운드'; }
-function clearDown(T, m){ const p = m.parent; if (p && T.results[p.key]) { delete T.results[p.key]; clearDown(T, p); } }
+function clearDown(T, m){ const ps = m.deps || (m.parent ? [m.parent] : []); ps.forEach(p => { if (T.results[p.key]) { delete T.results[p.key]; clearDown(T, p); } }); }
 
 /* 리그 */
 function pickGroupCount(n, g){
@@ -416,7 +443,7 @@ function mount(html){
 /* ---- 홈 ---- */
 function progress(ev){
   const d = ev.data || {}; let done = 0, tot = 0;
-  const T = (T0) => { if (!T0) return; const t = ev.data.teams; const n = T0.teamIds.length; tot += n - 1; done += Object.values(T0.results).filter(r => r.w).length; };
+  const T = (T0) => { if (!T0) return; const t = ev.data.teams; const n = T0.teamIds.length; tot += T0.kind === 'L9' ? 12 : n - 1; done += Object.values(T0.results).filter(r => r.w).length; };
   T(d.main); T(d.ko);
   if (d.league) d.league.groups.forEach(g => g.matches.forEach(m => { tot++; if (validScore(m)) done++; }));
   return tot ? Math.round(done / tot * 100) : 0;
@@ -428,7 +455,7 @@ function renderHome(){
     return `<div class="ecard" data-id="${esc(ev.id)}">
       <button class="del" data-del="${esc(ev.id)}" title="삭제">✕</button>
       <div class="em">${s.e}</div><h3>${esc(ev.name || '이름 없는 경기')}</h3>
-      <span class="tag">${s.n}</span><span class="tag g">${ev.format === 'league' ? '조별리그' : '토너먼트'}</span><span class="tag">${n}팀</span>
+      <span class="tag">${s.n}</span><span class="tag g">${ev.format === 'league' ? '조별리그' : ev.format === 'loser9' ? '패자 재편입' : '토너먼트'}</span><span class="tag">${n}팀</span>
       <div class="bar"><i style="width:${p}%"></i></div>
       <div class="muted" style="font-size:12.5px;margin-top:6px">진행 ${p}% · ${dt}</div></div>`;
   }).join('');
@@ -484,7 +511,7 @@ function viewTeams(v){
       <div class="row" style="margin-top:10px">
         ${locked ? `<button class="btn danger" id="reset">대진 초기화 후 팀 고치기</button>` : `<button class="btn ghost sm" id="sample">예시 넣기</button><div class="spacer"></div><button class="btn primary" id="make">${isLeague ? '조 편성하기' : '대진표 만들기'}</button>`}
       </div>
-      <div class="hint">${locked ? '대진표가 만들어져서 팀 목록은 잠겨 있어요. 고치려면 초기화해야 하고, 입력한 점수도 모두 지워져요.' : isLeague ? `조당 ${d.settings.groupSize}팀 안팎(3~5팀)으로 나눠요. 팀 수에 맞춰 조 수는 자동으로 정해져요.` : '팀 수가 2·4·8·16…이 아니면 부전승 팀을 뽑기로 정해요.'}</div>
+      <div class="hint">${locked ? '대진표가 만들어져서 팀 목록은 잠겨 있어요. 고치려면 초기화해야 하고, 입력한 점수도 모두 지워져요.' : isLeague ? `조당 ${d.settings.groupSize}팀 안팎(3~5팀)으로 나눠요. 팀 수에 맞춰 조 수는 자동으로 정해져요.` : cur.format === 'loser9' ? '9팀을 1~9번 순서대로 그림의 자리에 놓아요. 2·3·4·5경기 패자는 다시 올라와 한 경기를 더 해요.' : '팀 수가 2·4·8·16…이 아니면 부전승 팀을 뽑기나 직접 선택으로 정해요.'}</div>
       ${isLeague && !locked ? `<label class="f" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="shuf" checked> 조를 무작위로 추첨해서 편성</label>` : ''}
     </div>
     <div class="panel"><h2>등록된 팀 <span class="muted" id="cnt" style="font-size:15px"></span></h2><div class="tlist" id="tl" style="margin-top:12px"></div></div></div>`;
@@ -506,6 +533,10 @@ function viewTeams(v){
       if (!L) return toast(`${ids.length}팀은 3~5팀씩 조를 나눌 수 없어요. 팀 수를 바꿔 주세요.`);
       d.league = L; tab = 'league';
     } else {
+      if (cur.format === 'loser9') {
+        if (ids.length !== 9) return toast('패자 재편입 방식은 꼭 9팀이어야 해요 (지금 ' + ids.length + '팀)');
+        d.main = { kind: 'L9', teamIds: ids.slice(), order: ids.slice(), byeIdx: [], results: {} }; tab = 'bracket'; touch(); return renderEvent();
+      }
       if (ids.length < 2) return toast('2팀 이상이 필요해요');
       d.main = makeT(cur.data.settings.shuffle ? shuffle(ids) : ids); tab = 'bracket';
     }
@@ -525,7 +556,7 @@ function viewTournament(v, key){
   // 잎(팀 카드) 위치: 결승에서 아래로 훑으며 왼쪽부터 차례로
   let leafCount = 0; const leaves = [];
   const lay = (it, parent) => {
-    if (it.team) { const L = { id: it.team, x: pad + leafCount * slot + slot / 2, tag: parent.r > 0 }; leafCount++; leaves.push(L); return { x: L.x, y: leafTop, leaf: L }; }
+    if (it.team || it.loser) { const L = { id: it.team || it.id, ph: it.loser, x: pad + leafCount * slot + slot / 2, tag: parent.r > 0 && !B.l9 }; leafCount++; leaves.push(L); return { x: L.x, y: leafTop, leaf: L }; }
     const m = it.match, a = lay(m.x, m), b = lay(m.y, m);
     m.cx = (a.x + b.x) / 2; m.kids = [a, b];
     return { x: m.cx, y: nodeY(m.r) + 14 };
@@ -542,8 +573,9 @@ function viewTournament(v, key){
     m.kids.forEach(k => { paths += `M${k.x},${mid}V${k.y}`; });
   }
   leaves.forEach(L => {
+    if (L.ph && !L.id) { html += `<div class="leaf ph" style="left:${L.x - 39}px;top:${leafTop}px"><div class="phn">${L.ph}경기<br>패자팀</div></div>`; return; }
     const t = team(L.id);
-    const cls = ['leaf', B.losers.has(L.id) ? 'out' : '', B.champion === L.id ? 'win' : ''].join(' ');
+    const cls = ['leaf', L.ph ? 'ph filled' : '', !L.ph && B.losers.has(L.id) ? 'out' : '', B.champion === L.id && !L.ph ? 'win' : ''].join(' ');
     html += `<div class="${cls}" style="left:${L.x - 39}px;top:${leafTop}px"><div class="no">${t.no}</div><div class="ln"></div>${t.players.map(p => `<div class="nm" title="${esc(p)}">${esc(p)}</div>`).join('')}${L.tag ? '<span class="byetag">부전승</span>' : ''}</div>`;
   });
   for (const ms of B.rounds) for (const m of ms) {
@@ -553,11 +585,11 @@ function viewTournament(v, key){
   }
   html += `<div class="flabel" style="left:${B.final.cx}px;top:${nodeY(B.R - 1) - 20}px">FINAL</div>`;
   const doneN = Object.values(T.results).filter(x => x.w).length;
-  const hasDraw = oddRounds(T.order.length) > 0;
+  const hasDraw = !B.l9 && oddRounds(T.order.length) > 0;
   v.innerHTML = `<div class="panel">
     ${B.champion ? `<div class="champ">🏆 우승 · ${esc(lbl(B.champion))}</div>` : ''}
     <div class="row noprint" style="margin-bottom:8px"><span class="muted">${doneN} / ${B.total}경기 진행 · 번호를 눌러 점수와 승자를 입력해요</span><div class="spacer"></div>
-      <button class="btn sm ghost" id="redo">${hasDraw ? '부전승 뽑기 다시' : '대진 다시 섞기'}</button></div>
+      <button class="btn sm ghost" id="redo">${B.l9 ? '결과 모두 지우기' : hasDraw ? '부전승 다시 정하기' : '대진 다시 섞기'}</button></div>
     <div class="bwrap"><div class="bholder" id="bh"><div class="bscale" id="bs" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}" style="position:absolute;left:0;top:0"><path d="${paths}" fill="none" stroke="#9aa6c4" stroke-width="1.6"/></svg>${html}</div></div></div></div>`;
   const fit = () => {
     const wrap = $('.bwrap'); if (!wrap) return;
@@ -570,7 +602,7 @@ function viewTournament(v, key){
   $('#redo').onclick = () => {
     if (Object.keys(T.results).length && !confirm('입력한 결과가 모두 지워져요. 계속할까요?')) return;
     T.results = {};
-    if (hasDraw) T.byeIdx = []; else T.order = shuffle(T.order);
+    if (B.l9) { /* 자리는 고정 */ } else if (hasDraw) T.byeIdx = []; else T.order = shuffle(T.order);
     touch(); renderEvent();
   };
 }
@@ -585,7 +617,9 @@ function viewDraw(v, T, B){
     <div class="drawbox" id="dbox">${B.got ? '다음 부전승을 뽑아 보세요' : '버튼을 눌러 뽑기!'}</div>
     <button class="btn gold" id="drawBtn" style="font-size:17px;padding:12px 28px">🎲 뽑기</button>
     ${T.byeIdx.length ? `<div class="byechips">${T.byeIdx.map((i, n) => `<span class="byechip">✅ ${n + 1}번째 부전승 확정</span>`).join('')}</div>` : ''}
-    <div class="hint" style="margin-top:14px">뽑을 수 있는 ${first ? '팀' : '자리'}: ${names.map(esc).join(' / ')}</div></div>`;
+    <div class="hint" style="margin:18px 0 6px"><b style="color:var(--ink)">직접 정하기</b> — 뽑기 대신 부전승으로 올릴 ${first ? '팀' : '자리'}를 눌러 고를 수도 있어요</div>
+    <div class="tlist" id="manual" style="justify-content:center">${names.map((n, i) => `<button class="tchip" data-i="${i}" style="cursor:pointer;border:1.5px solid #b7c2dd;background:#fff">${esc(n)}</button>`).join('')}</div>
+    ${T.byeIdx.length ? `<div style="margin-top:12px"><button class="btn sm ghost" id="undoBye">마지막 부전승 취소</button></div>` : ''}</div>`;
   $('#drawBtn').onclick = () => {
     if (tourneyBusy) return; tourneyBusy = true; $('#drawBtn').disabled = true;
     const box = $('#dbox'); const pick = Math.floor(Math.random() * names.length);
@@ -596,6 +630,13 @@ function viewDraw(v, T, B){
       setTimeout(() => { tourneyBusy = false; renderEvent(); }, 1300);
     }, 1600);
   };
+  document.querySelectorAll('#manual button').forEach(b => b.onclick = () => {
+    if (tourneyBusy) return;
+    const i = +b.dataset.i;
+    if (!confirm(`“${names[i]}”을(를) 부전승으로 올릴까요?`)) return;
+    T.byeIdx.push(i); T.results = {}; touch(); renderEvent();
+  });
+  const ub = $('#undoBye'); if (ub) ub.onclick = () => { T.byeIdx.pop(); T.results = {}; touch(); renderEvent(); };
 }
 
 /* 경기 결과 입력 창 */
@@ -686,7 +727,7 @@ function openSettings(isNew){
       <h2>${isNew ? '새 경기 만들기' : '경기 설정'}</h2>
       <label class="f">경기 이름</label><input type="text" id="sName" value="${esc(ev.name)}" placeholder="예: 3학년 남학생 배드민턴 대회">
       <label class="f">종목</label>${seg('sSport', Object.entries(SPORTS).map(([k, v]) => [k, v.e + ' ' + v.n]), st.sport)}
-      <label class="f">방식 ${locked ? '<span class="muted">(대진표가 만들어진 뒤에는 바꿀 수 없어요)</span>' : ''}</label>${seg('sFormat', [['tournament','토너먼트'],['league','조별리그']], st.format, locked)}
+      <label class="f">방식 ${locked ? '<span class="muted">(대진표가 만들어진 뒤에는 바꿀 수 없어요)</span>' : ''}</label>${seg('sFormat', [['tournament','토너먼트'],['loser9','패자 재편입(9팀)'],['league','조별리그']], st.format, locked)}
       ${st.format === 'league' ? `
         <label class="f">조당 팀 수 (3~5팀)</label>${seg('sGroup', [[3,'3팀'],[4,'4팀'],[5,'5팀']], st.group, locked)}
         <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sKo" ${st.ko ? 'checked' : ''}> 조별리그 뒤에 토너먼트로 이어가기</label>

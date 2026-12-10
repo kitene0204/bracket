@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대진표 매니저</title>
+<meta name="description" content="배드민턴·테니스 토너먼트와 조별리그 대진표를 만들고 결과를 계속 쌓아 두는 웹앱">
+<meta name="theme-color" content="#1e2a4a">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+<link rel="shortcut icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<style>
+@font-face { font-family: 'BMDOHYEON'; src: url('https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_one@1.0/BMDOHYEON.woff') format('woff'); font-weight: normal; font-display: swap; }
+@font-face { font-family: 'BMJUA'; src: url('https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_one@1.0/BMJUA.woff') format('woff'); font-weight: normal; font-display: swap; }
+@font-face { font-family: 'CookieRun'; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/CookieRun-Regular.woff') format('woff'); font-weight: normal; font-display: swap; }
+@font-face { font-family: 'Heejoy'; src: url('https://cdn.jsdelivr.net/gh/Project-Noonnu/2611080015@heejoy-thin/heejoy-thin/HEEJOY-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+:root{
+  --bg:#eef1f6; --card:#fff; --ink:#1e2a4a; --sub:#7b86a3; --line:#9aa6c4;
+  --navy:#1e2a4a; --blue:#3b5ba5; --teal:#2a9d8f; --gold:#f4a62a; --red:#e4572e;
+  --leaf:#e8effb; --leaf-line:#8aa4d6; --ok:#1f9d63;
+  --title-font:'BMDOHYEON',sans-serif;
+  --ui:-apple-system,"Segoe UI","Malgun Gothic",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:15px;min-height:100vh}
+button{font-family:inherit;cursor:pointer}
+.app{max-width:1180px;margin:0 auto;padding:16px}
+.panel{background:var(--card);border:1px solid #dfe4ee;border-radius:18px;padding:18px;box-shadow:0 1px 3px rgba(30,42,74,.05)}
+h1,h2,h3{font-family:var(--title-font);font-weight:normal;margin:0}
+.btn{border:0;border-radius:10px;padding:9px 16px;font-size:14px;background:#e7ebf4;color:var(--ink);font-family:var(--title-font);transition:.12s}
+.btn:hover{filter:brightness(.96)}
+.btn.primary{background:var(--navy);color:#fff}
+.btn.gold{background:var(--gold);color:#3a2800}
+.btn.danger{background:#fde7e1;color:#b33a1a}
+.btn.ghost{background:transparent;border:1px solid #cfd6e6}
+.btn.sm{padding:6px 11px;font-size:13px;border-radius:8px}
+.btn:disabled{opacity:.45;cursor:default}
+.muted{color:var(--sub)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+
+/* 상단 바 */
+.topbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.brand{font-family:var(--title-font);font-size:18px;display:flex;align-items:center;gap:8px;cursor:pointer}
+.brand img{width:28px;height:28px;border-radius:7px}
+.sync{font-size:12.5px;color:var(--sub);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:#bbb}
+.dot.ok{background:var(--ok)} .dot.busy{background:var(--gold)} .dot.err{background:var(--red)}
+.banner{background:#fff6e0;border:1px solid #f0d28a;border-radius:14px;padding:14px 16px;margin-bottom:12px;font-size:14px;line-height:1.55}
+.banner pre{background:#fffdf5;border:1px solid #ecdcae;border-radius:10px;padding:10px;font-size:12px;overflow:auto;max-height:200px;margin:8px 0}
+
+/* 홈 */
+.home-head{display:flex;align-items:center;gap:12px;margin:6px 0 14px}
+.home-head h1{font-size:26px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.ecard{background:var(--card);border:1px solid #dfe4ee;border-radius:16px;padding:16px;cursor:pointer;position:relative;transition:.12s}
+.ecard:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(30,42,74,.1)}
+.ecard .em{font-size:26px}
+.ecard h3{font-size:18px;margin:6px 0 4px;word-break:keep-all}
+.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:#e8effb;color:var(--blue);margin-right:4px}
+.tag.g{background:#dff3ef;color:#1b7a6f}
+.bar{height:6px;border-radius:9px;background:#e7ebf4;margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--teal)}
+.ecard .del{position:absolute;right:10px;top:10px;border:0;background:transparent;color:#b0b8cc;font-size:16px;padding:4px 8px;border-radius:8px}
+.ecard .del:hover{background:#fde7e1;color:#b33a1a}
+.empty{text-align:center;padding:50px 10px;color:var(--sub)}
+
+/* 경기 화면 머리 (대진표 이미지 느낌) */
+.hero{position:relative;text-align:center;padding:26px 14px 18px}
+.hero .badge{position:absolute;left:16px;top:18px;background:var(--navy);color:#fff;border-radius:99px;padding:7px 20px;font-family:var(--title-font);font-size:14px}
+.hero .gear{position:absolute;right:14px;top:14px}
+.hero h1{font-size:30px;line-height:1.25;padding:0 90px;word-break:keep-all}
+.hero .subt{font-size:11px;letter-spacing:.12em;color:var(--sub);margin-top:6px}
+.tabs{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}
+.tab{border:0;background:#e7ebf4;border-radius:10px;padding:9px 18px;font-family:var(--title-font);font-size:14px;color:var(--sub)}
+.tab.on{background:var(--navy);color:#fff}
+
+/* 팀 등록 */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.two{grid-template-columns:1fr}.hero h1{font-size:22px;padding:0 10px;margin-top:34px}.hero .badge{top:12px}}
+textarea,input[type=text],input[type=number],select{font-family:var(--ui);font-size:15px;border:1px solid #cfd6e6;border-radius:10px;padding:9px 11px;background:#fff;color:var(--ink);width:100%}
+textarea{min-height:300px;resize:vertical;line-height:1.7}
+textarea:read-only{background:#f3f5fa;color:var(--sub)}
+.tlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;max-height:360px;overflow:auto}
+.tchip{background:var(--leaf);border:1.5px solid var(--leaf-line);border-radius:10px;padding:6px 8px;text-align:center;font-size:13px;line-height:1.4}
+.tchip b{display:block;font-family:var(--title-font);font-size:18px;font-weight:normal}
+label.f{display:block;font-size:13px;color:var(--sub);margin:12px 0 5px}
+.hint{font-size:12.5px;color:var(--sub);line-height:1.55;margin-top:6px}
+
+/* 부전승 뽑기 */
+.draw{text-align:center;padding:26px 10px}
+.drawbox{margin:16px auto;max-width:420px;min-height:86px;display:flex;align-items:center;justify-content:center;border:3px dashed var(--gold);border-radius:18px;background:#fffaf0;font-family:var(--title-font);font-size:26px;padding:10px 16px;line-height:1.3}
+.drawbox.pop{animation:pop .5s}
+@keyframes pop{0%{transform:scale(.85)}60%{transform:scale(1.07)}100%{transform:scale(1)}}
+.byechips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.byechip{background:#fff3d6;border:1.5px solid var(--gold);border-radius:99px;padding:5px 14px;font-size:14px}
+
+/* 대진표 */
+.champ{text-align:center;margin:2px auto 8px;font-family:var(--title-font);font-size:20px;color:#8a5a00;background:#fff3d6;border:2px solid var(--gold);border-radius:99px;padding:8px 22px;width:fit-content;max-width:100%}
+.bwrap{overflow-x:auto;padding-bottom:6px}
+.bholder{margin:0 auto;position:relative}
+.bscale{position:absolute;left:0;top:0;transform-origin:0 0}
+.leaf{position:absolute;width:78px;height:88px;background:var(--leaf);border:1.5px solid var(--leaf-line);border-radius:9px;text-align:center;padding-top:5px;line-height:1.35}
+.leaf .no{font-family:var(--title-font);font-size:22px;color:var(--navy)}
+.leaf .ln{height:1px;background:#b4c3e3;margin:2px 10px 4px}
+.leaf .nm{font-size:12px;font-weight:700;color:#24304f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px}
+.leaf.out{opacity:.4}
+.leaf.win{background:#fff3d6;border-color:var(--gold);box-shadow:0 0 0 2px #f4a62a55}
+.leaf .byetag{position:absolute;right:-5px;top:-9px;background:var(--gold);color:#3a2800;font-size:10px;padding:1px 6px;border-radius:99px;font-family:var(--title-font)}
+.node{position:absolute;width:28px;height:28px;border-radius:50%;color:#fff;font-family:var(--title-font);font-size:13px;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%);border:0;cursor:pointer;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.node.wait{opacity:.55;cursor:default}
+.node.done{box-shadow:0 0 0 3px #fff,0 0 0 5px currentColor}
+.chip{position:absolute;transform:translateY(-50%);font-size:11px;font-weight:700;background:#fff;border:1.5px solid #b7c2dd;color:#24304f;border-radius:99px;padding:2px 8px;white-space:nowrap;max-width:130px;overflow:hidden;text-overflow:ellipsis}
+.chip.w{background:#e6f6ee;border-color:#7ecaa2;color:#14633d}
+.flabel{position:absolute;transform:translate(-50%,-100%);font-size:10.5px;letter-spacing:.14em;color:var(--gold);font-weight:700}
+
+/* 리그 */
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.gcard h2{font-size:20px;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:6px 5px;text-align:center;border-bottom:1px solid #edf0f6}
+th{color:var(--sub);font-weight:600;font-size:12px}
+td.nm{text-align:left;font-weight:600}
+tr.adv td{background:#eaf7f1}
+tr.adv td:first-child{box-shadow:inset 3px 0 var(--ok)}
+.mrow{display:grid;grid-template-columns:30px 1fr 46px 8px 46px 1fr;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed #e3e7f0;font-size:13.5px}
+.mrow .mn{font-family:var(--title-font);color:var(--blue);font-size:13px}
+.mrow input{padding:6px 2px;text-align:center;border-radius:8px}
+.mrow .ta{text-align:right}
+.mrow .ta,.mrow .tb{line-height:1.25;overflow:hidden}
+.mrow .win{font-weight:800;color:#14633d}
+.mrow .bad input{border-color:var(--red)}
+.rtag{font-size:11.5px;color:var(--sub);margin:12px 0 2px;font-family:var(--title-font)}
+
+/* 모달 */
+.ov{position:fixed;inset:0;background:rgba(20,28,50,.5);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal{background:#fff;border-radius:18px;padding:22px;width:100%;max-width:460px;max-height:92vh;overflow:auto}
+.modal h2{font-size:21px;margin-bottom:6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:80px;border:1.5px solid #cfd6e6;background:#fff;border-radius:10px;padding:9px 8px;font-size:14px}
+.seg button.on{border-color:var(--navy);background:var(--navy);color:#fff}
+.seg button:disabled{opacity:.5;cursor:default}
+.mteam{display:grid;grid-template-columns:1fr 70px;gap:8px;align-items:center;margin:8px 0}
+.mteam .who{border:2px solid #cfd6e6;border-radius:12px;padding:10px;text-align:left;background:#fff;font-size:15px;font-weight:700;line-height:1.35}
+.mteam .who.on{border-color:var(--ok);background:#e6f6ee}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 20px;border-radius:99px;font-size:14px;z-index:99;opacity:0;pointer-events:none;transition:.25s}
+.toast.show{opacity:1}
+@media print{
+  body{background:#fff}.topbar,.tabs,.hero .gear,.noprint,.banner{display:none!important}
+  .panel{border:0;box-shadow:none}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="toast" id="toast"></div>
+<div id="modalRoot"></div>
+
+<script>
+/* ===== 설정 ===== */
+const SB_URL = 'https://lqajnsqoovngfgabalkj.supabase.co';
+const SB_KEY = 'sb_publishable_DcAlnHgLYSd92ICS66z3RA_DvrzyPhX';   // 공개용(publishable) 키
+const TABLE  = 'bracket_events';
+const CACHE  = 'bracket_cache_v1';
+const SQL_TEXT = `create table if not exists public.bracket_events (
+  id text primary key,
+  name text not null default '',
+  sport text not null default 'badminton',
+  format text not null default 'tournament',
+  data jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.bracket_events enable row level security;
+drop policy if exists "bracket_events_anon_all" on public.bracket_events;
+create policy "bracket_events_anon_all" on public.bracket_events
+  for all to anon, authenticated using (true) with check (true);
+grant select, insert, update, delete on public.bracket_events to anon, authenticated;
+notify pgrst, 'reload schema';`;
+
+const SPORTS = { badminton:{n:'배드민턴',e:'🏸'}, tennis:{n:'테니스',e:'🎾'}, pingpong:{n:'탁구',e:'🏓'}, etc:{n:'기타',e:'🏅'} };
+const FONTS = [
+  { key:'dohyeon', name:'배민 도현', css:"'BMDOHYEON',sans-serif" },
+  { key:'jua',     name:'배민 주아', css:"'BMJUA',sans-serif" },
+  { key:'cookie',  name:'쿠키런',   css:"'CookieRun',sans-serif" },
+  { key:'heejoy',  name:'희조이',   css:"'Heejoy',sans-serif" },
+  { key:'system',  name:'기본 글꼴', css:'-apple-system,"Segoe UI","Malgun Gothic",sans-serif' },
+];
+
+/* ===== 유틸 ===== */
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-4);
+const pow2 = n => { let p = 2; while (p < n) p *= 2; return p; };
+const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2200); }
+
+/* ===== 저장소 (Supabase REST) ===== */
+let events = [];            // 목록
+let cur = null;             // 열린 경기
+let syncState = 'idle';     // idle ok busy err
+let tableMissing = false;
+let offline = false;
+
+async function sb(path, opts = {}) {
+  const r = await fetch(SB_URL + '/rest/v1/' + path, {
+    ...opts,
+    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', ...(opts.headers || {}) }
+  });
+  const text = await r.text();
+  if (!r.ok) { const e = new Error(text || r.statusText); e.status = r.status; e.body = text; throw e; }
+  return text ? JSON.parse(text) : null;
+}
+function readCache(){ try { return JSON.parse(localStorage.getItem(CACHE) || '[]'); } catch { return []; } }
+function writeCache(){ try { localStorage.setItem(CACHE, JSON.stringify(events)); } catch {} }
+function isMissing(e){ return e && (e.status === 404 || /PGRST205|bracket_events/.test(e.body || '')) && /relation|schema cache|PGRST205|Could not find/.test(e.body || ''); }
+
+async function loadEvents(){
+  setSync('busy');
+  try {
+    const rows = await sb(`${TABLE}?select=*&order=updated_at.desc`);
+    events = rows; tableMissing = false; offline = false; writeCache(); setSync('ok');
+  } catch (e) {
+    events = readCache();
+    if (isMissing(e)) { tableMissing = true; setSync('err'); }
+    else { offline = true; setSync('err'); }
+  }
+}
+let saveTimer = null, saving = false, dirty = false;
+function touch(){
+  if (!cur) return;
+  cur.updated_at = new Date().toISOString();
+  const i = events.findIndex(x => x.id === cur.id);
+  if (i >= 0) events[i] = cur; else events.unshift(cur);
+  writeCache(); dirty = true; setSync('busy');
+  clearTimeout(saveTimer); saveTimer = setTimeout(flush, 500);
+}
+async function flush(){
+  if (saving) { saveTimer = setTimeout(flush, 400); return; }
+  if (!dirty || !cur) return;
+  saving = true; dirty = false;
+  const body = { id: cur.id, name: cur.name, sport: cur.sport, format: cur.format, data: cur.data, created_at: cur.created_at, updated_at: cur.updated_at };
+  try {
+    await sb(`${TABLE}?on_conflict=id`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(body) });
+    tableMissing = false; offline = false; setSync(dirty ? 'busy' : 'ok');
+  } catch (e) {
+    dirty = true;
+    if (isMissing(e)) tableMissing = true; else offline = true;
+    setSync('err'); renderBanner();
+  }
+  saving = false;
+}
+async function removeEvent(id){
+  events = events.filter(e => e.id !== id); writeCache();
+  try { await sb(`${TABLE}?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' }); } catch { toast('서버 삭제에 실패했어요. 인터넷을 확인해 주세요.'); }
+}
+function setSync(s){
+  syncState = s;
+  const el = $('#sync'); if (!el) return;
+  const map = { idle:['','대기'], ok:['ok','Supabase에 저장됨'], busy:['busy','저장 중…'], err:['err', tableMissing ? '테이블 만들기 필요' : '오프라인(이 기기에만 저장)'] };
+  el.innerHTML = `<span class="dot ${map[s][0]}"></span>${map[s][1]}`;
+}
+function renderBanner(){
+  const b = $('#banner'); if (!b) return;
+  if (!tableMissing) { b.innerHTML = ''; return; }
+  b.innerHTML = `<div class="banner"><b>처음 한 번만 해 주세요.</b> Supabase에 대진표를 저장할 표(<code>${TABLE}</code>)가 아직 없어요.
+  Supabase 대시보드 → <b>SQL Editor</b>에 아래 내용을 붙여 넣고 <b>Run</b>을 누르면 됩니다. 그때까지는 이 기기에만 저장돼요.
+  <pre>${esc(SQL_TEXT)}</pre>
+  <div class="row"><button class="btn sm primary" id="copySql">SQL 복사</button><button class="btn sm" id="retry">다시 연결해 보기</button></div></div>`;
+  $('#copySql').onclick = async () => { try { await navigator.clipboard.writeText(SQL_TEXT); toast('복사했어요'); } catch { toast('복사 실패 — 직접 선택해 복사해 주세요'); } };
+  $('#retry').onclick = async () => { await loadEvents(); if (cur) { dirty = true; flush(); } route(); };
+}
+
+/* ===== 도메인 로직 ===== */
+const team = id => cur.data.teams.find(t => t.id === id);
+const lbl = id => { const t = team(id); return t ? t.players.join('·') : '?'; };
+function parseTeams(text, old = []){
+  const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  return lines.map((ln, i) => ({
+    id: old[i]?.id || uid(), no: i + 1,
+    players: ln.split(/[,，/·、]+/).map(s => s.trim()).filter(Boolean)
+  })).filter(t => t.players.length);
+}
+function teamsText(){ return cur.data.teams.map(t => t.players.join(', ')).join('\n'); }
+
+/* 토너먼트: 홀수 팀이면 그 라운드마다 한 팀(자리)을 뽑아 부전승으로 올린다 */
+function makeT(ids){ return { teamIds: ids.slice(), order: ids.slice(), byeIdx: [], results: {} }; }
+function oddRounds(n){ let c = 0; while (n > 1) { if (n % 2) c++; n = Math.ceil(n / 2); } return c; }
+function itemLabel(it){ return it.team ? lbl(it.team) : (it.match.no + '경기 승자'); }
+
+function buildBracket(T){
+  let items = T.order.map(id => ({ team: id }));
+  const rounds = []; let num = 0, k = 0, r = 0;
+  while (items.length > 1) {
+    let bye = null, list = items;
+    if (items.length % 2) {
+      if (T.byeIdx[k] == null) return { incomplete: true, drawRound: r, items, need: oddRounds(T.order.length), got: T.byeIdx.length };
+      const bi = T.byeIdx[k++]; bye = items[bi]; list = items.filter((_, i) => i !== bi);
+    }
+    const ms = [];
+    for (let i = 0; i < list.length; i += 2) ms.push({ r, i: i / 2, key: r + '-' + (i / 2), x: list[i], y: list[i + 1], no: ++num });
+    rounds.push(ms);
+    items = ms.map(m => ({ match: m })); if (bye) items.push(bye);
+    r++;
+  }
+  const R = rounds.length;
+  const res = it => it.team || it.match.win;
+  for (const ms of rounds) for (const m of ms) {
+    m.a = res(m.x); m.b = res(m.y);
+    m.res = T.results[m.key] || null;
+    m.win = (m.res && m.a && m.b && m.res.w) ? (m.res.w === 'a' ? m.a : m.b) : null;
+    if (m.x.match) m.x.match.parent = m;
+    if (m.y.match) m.y.match.parent = m;
+  }
+  const losers = new Set();
+  rounds.flat().forEach(m => { if (m.win) losers.add(m.win === m.a ? m.b : m.a); });
+  const fin = rounds[R - 1][0];
+  return { rounds, R, final: fin, champion: fin.win, losers, total: num };
+}
+function roundNameB(B, r){ return r === B.R - 1 ? '결승' : r === B.R - 2 ? '준결승' : (r + 1) + '라운드'; }
+function clearDown(T, m){ const p = m.parent; if (p && T.results[p.key]) { delete T.results[p.key]; clearDown(T, p); } }
+
+/* 리그 */
+function pickGroupCount(n, g){
+  let best = null;
+  for (let k = 1; k <= n; k++) {
+    if (Math.floor(n / k) < 3 || Math.ceil(n / k) > 5) continue;
+    const d = Math.abs(n / k - g);
+    if (!best || d < best.d) best = { k, d };
+  }
+  return best ? best.k : 0;
+}
+function roundRobin(ids){
+  const t = ids.slice(); if (t.length % 2) t.push(null);
+  const n = t.length, rounds = [];
+  for (let r = 0; r < n - 1; r++) {
+    const ms = [];
+    for (let i = 0; i < n / 2; i++) { const a = t[i], b = t[n-1-i]; if (a && b) ms.push([a, b]); }
+    rounds.push(ms); t.splice(1, 0, t.pop());
+  }
+  return rounds;
+}
+function makeLeague(ids, groupSize, doShuffle){
+  const k = pickGroupCount(ids.length, groupSize);
+  if (!k) return null;
+  const src = doShuffle ? shuffle(ids) : ids.slice();
+  const base = Math.floor(src.length / k), extra = src.length % k;
+  const groups = []; let p = 0;
+  for (let g = 0; g < k; g++) {
+    const sz = base + (g < extra ? 1 : 0);
+    const tid = src.slice(p, p + sz); p += sz;
+    const matches = []; let c = 0;
+    roundRobin(tid).forEach((ms, ri) => ms.forEach(([a, b]) => matches.push({ id: g + '-' + (c++), round: ri + 1, a, b, sa: '', sb: '' })));
+    groups.push({ id: 'g' + g, name: String.fromCharCode(65 + g) + '조', teamIds: tid, matches });
+  }
+  return { groups };
+}
+const validScore = m => m.sa !== '' && m.sb !== '' && !isNaN(+m.sa) && !isNaN(+m.sb) && +m.sa !== +m.sb;
+function standings(g){
+  const m = {}; g.teamIds.forEach(id => m[id] = { id, p:0, w:0, l:0, pf:0, pa:0 });
+  g.matches.forEach(x => {
+    if (!validScore(x)) return;
+    const a = +x.sa, b = +x.sb;
+    m[x.a].p++; m[x.b].p++; m[x.a].pf += a; m[x.a].pa += b; m[x.b].pf += b; m[x.b].pa += a;
+    if (a > b) { m[x.a].w++; m[x.b].l++; } else { m[x.b].w++; m[x.a].l++; }
+  });
+  const rows = Object.values(m);
+  rows.sort((p, q) => q.w - p.w || (q.pf - q.pa) - (p.pf - p.pa) || q.pf - p.pf || team(p.id).no - team(q.id).no);
+  return rows;
+}
+const leagueDone = L => L.groups.every(g => g.matches.every(validScore));
+function koOrder(L, adv){
+  const q = L.groups.map(g => standings(g).slice(0, adv).map(r => r.id));
+  const k = q.length, order = [];
+  if (adv === 1) q.forEach(x => order.push(x[0]));
+  else for (let g = 0; g < k; g++) { order.push(q[g][0]); order.push(q[(g+1)%k][1]); }
+  return [...new Set(order)];
+}
+
+/* ===== 화면 ===== */
+let tab = 'teams';
+let tourneyBusy = false;
+
+function route(){
+  const m = location.hash.match(/^#\/e\/(.+)$/);
+  if (m) {
+    const ev = events.find(e => e.id === decodeURIComponent(m[1]));
+    if (ev) { if (!cur || cur.id !== ev.id) { cur = ev; tab = defaultTab(); } applyFont(); return renderEvent(); }
+  }
+  cur = null; applyFont(); renderHome();
+}
+function defaultTab(){
+  const d = cur.data;
+  if (cur.format === 'tournament') return d.main ? 'bracket' : 'teams';
+  if (d.ko) return 'ko';
+  return d.league ? 'league' : 'teams';
+}
+function applyFont(){
+  const f = FONTS.find(x => x.key === (cur?.data?.settings?.font || 'dohyeon')) || FONTS[0];
+  document.documentElement.style.setProperty('--title-font', f.css);
+}
+function shell(inner){
+  return `<div class="topbar"><div class="brand" id="goHome"><img src="favicon.svg" alt="">대진표 매니저</div><div class="spacer"></div><a class="muted noprint" href="explainer.html" target="_blank" style="font-size:13px;margin-right:6px">사용 설명</a><div class="sync" id="sync"></div></div><div id="banner"></div>${inner}`;
+}
+function mount(html){
+  $('#app').innerHTML = shell(html);
+  $('#goHome').onclick = () => { location.hash = '#/'; };
+  setSync(syncState); renderBanner();
+}
+
+/* ---- 홈 ---- */
+function progress(ev){
+  const d = ev.data || {}; let done = 0, tot = 0;
+  const T = (T0) => { if (!T0) return; const t = ev.data.teams; const n = T0.teamIds.length; tot += n - 1; done += Object.values(T0.results).filter(r => r.w).length; };
+  T(d.main); T(d.ko);
+  if (d.league) d.league.groups.forEach(g => g.matches.forEach(m => { tot++; if (validScore(m)) done++; }));
+  return tot ? Math.round(done / tot * 100) : 0;
+}
+function renderHome(){
+  const list = events.map(ev => {
+    const s = SPORTS[ev.sport] || SPORTS.etc, n = (ev.data?.teams || []).length, p = progress(ev);
+    const dt = new Date(ev.updated_at || Date.now()).toLocaleDateString('ko-KR', { month:'long', day:'numeric' });
+    return `<div class="ecard" data-id="${esc(ev.id)}">
+      <button class="del" data-del="${esc(ev.id)}" title="삭제">✕</button>
+      <div class="em">${s.e}</div><h3>${esc(ev.name || '이름 없는 경기')}</h3>
+      <span class="tag">${s.n}</span><span class="tag g">${ev.format === 'league' ? '조별리그' : '토너먼트'}</span><span class="tag">${n}팀</span>
+      <div class="bar"><i style="width:${p}%"></i></div>
+      <div class="muted" style="font-size:12.5px;margin-top:6px">진행 ${p}% · ${dt}</div></div>`;
+  }).join('');
+  mount(`<div class="home-head"><h1>경기 대진표</h1><div class="spacer"></div><button class="btn primary" id="newEv">+ 새 경기 만들기</button></div>
+    ${events.length ? `<div class="grid">${list}</div>` : `<div class="panel empty">아직 만든 경기가 없어요.<br>‘새 경기 만들기’를 눌러 시작해 보세요.</div>`}`);
+  $('#newEv').onclick = () => openSettings(true);
+  document.querySelectorAll('.ecard').forEach(c => c.onclick = e => {
+    const d = e.target.closest('[data-del]');
+    if (d) {
+      e.stopPropagation();
+      const ev = events.find(x => x.id === d.dataset.del);
+      if (confirm(`“${ev?.name || '이 경기'}”를 삭제할까요?\n저장된 기록도 함께 사라지고 되돌릴 수 없어요.`)) { removeEvent(d.dataset.del).then(renderHome); }
+      return;
+    }
+    location.hash = '#/e/' + encodeURIComponent(c.dataset.id);
+  });
+}
+
+/* ---- 경기 화면 ---- */
+function renderEvent(){
+  const d = cur.data, n = d.teams.length;
+  const isLeague = cur.format === 'league';
+  const tabs = [['teams','팀 등록']];
+  if (isLeague) { tabs.push(['league','조별리그']); if (d.settings.withKo) tabs.push(['ko','토너먼트']); }
+  else tabs.push(['bracket','대진표']);
+  if (!tabs.some(t => t[0] === tab)) tab = 'teams';
+  const sub = isLeague ? 'LEAGUE' : 'TOURNAMENT BRACKET';
+  mount(`<div class="panel hero">
+      <div class="badge">${n}팀</div>
+      <button class="btn sm ghost gear" id="gear">⚙ 설정</button>
+      <h1>${esc(cur.name || '이름 없는 경기')}</h1><div class="subt">${esc(d.settings.subtitle || sub)}</div></div>
+    <div class="tabs">${tabs.map(t => `<button class="tab ${tab === t[0] ? 'on' : ''}" data-tab="${t[0]}">${t[1]}</button>`).join('')}
+      <div class="spacer"></div><button class="btn sm ghost noprint" id="printBtn">🖨 인쇄</button></div>
+    <div id="view"></div>`);
+  $('#gear').onclick = () => openSettings(false);
+  $('#printBtn').onclick = () => window.print();
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.tab; renderEvent(); });
+  const v = $('#view');
+  if (tab === 'teams') viewTeams(v);
+  else if (tab === 'bracket') viewTournament(v, 'main');
+  else if (tab === 'league') viewLeague(v);
+  else if (tab === 'ko') viewKo(v);
+}
+
+/* 팀 등록 */
+function structureExists(){ const d = cur.data; return !!(d.main || d.league || d.ko); }
+function viewTeams(v){
+  const d = cur.data, locked = structureExists(), isLeague = cur.format === 'league';
+  v.innerHTML = `<div class="two">
+    <div class="panel"><h2>참가 팀</h2>
+      <label class="f">한 줄에 한 팀 · 복식은 쉼표(,)로 구분</label>
+      <textarea id="ta" placeholder="이정, 정혜원&#10;전원영, 최시온&#10;강윤찬, 김진후" ${locked ? 'readonly' : ''}>${esc(teamsText())}</textarea>
+      <div class="row" style="margin-top:10px">
+        ${locked ? `<button class="btn danger" id="reset">대진 초기화 후 팀 고치기</button>` : `<button class="btn ghost sm" id="sample">예시 넣기</button><div class="spacer"></div><button class="btn primary" id="make">${isLeague ? '조 편성하기' : '대진표 만들기'}</button>`}
+      </div>
+      <div class="hint">${locked ? '대진표가 만들어져서 팀 목록은 잠겨 있어요. 고치려면 초기화해야 하고, 입력한 점수도 모두 지워져요.' : isLeague ? `조당 ${d.settings.groupSize}팀 안팎(3~5팀)으로 나눠요. 팀 수에 맞춰 조 수는 자동으로 정해져요.` : '팀 수가 2·4·8·16…이 아니면 부전승 팀을 뽑기로 정해요.'}</div>
+      ${isLeague && !locked ? `<label class="f" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="shuf" checked> 조를 무작위로 추첨해서 편성</label>` : ''}
+    </div>
+    <div class="panel"><h2>등록된 팀 <span class="muted" id="cnt" style="font-size:15px"></span></h2><div class="tlist" id="tl" style="margin-top:12px"></div></div></div>`;
+  const draw = () => {
+    const teams = locked ? d.teams : parseTeams($('#ta').value, d.teams);
+    $('#cnt').textContent = teams.length + '팀';
+    $('#tl').innerHTML = teams.map(t => `<div class="tchip"><b>${t.no}</b>${t.players.map(esc).join('<br>')}</div>`).join('') || '<div class="muted">아직 없어요</div>';
+    return teams;
+  };
+  draw();
+  if (locked) { $('#reset').onclick = () => { if (confirm('대진표와 입력한 점수를 모두 지우고 팀을 다시 고칠까요?')) { d.main = d.league = d.ko = null; touch(); tab = 'teams'; renderEvent(); } }; return; }
+  $('#ta').oninput = () => { d.teams = draw(); touch(); };
+  $('#sample').onclick = () => { $('#ta').value = '이정, 정혜원\n전원영, 최시온\n강윤찬, 김진후\n장문조, 양세원\n백승민, 최민찬\n엄호준, 전성우\n나민우, 최은성\n정태균, 박시윤\n서민우, 정현서'; d.teams = draw(); touch(); };
+  $('#make').onclick = () => {
+    d.teams = draw(); const ids = d.teams.map(t => t.id);
+    if (isLeague) {
+      if (ids.length < 3) return toast('조별리그는 3팀 이상이 필요해요');
+      const L = makeLeague(ids, d.settings.groupSize, $('#shuf').checked);
+      if (!L) return toast(`${ids.length}팀은 3~5팀씩 조를 나눌 수 없어요. 팀 수를 바꿔 주세요.`);
+      d.league = L; tab = 'league';
+    } else {
+      if (ids.length < 2) return toast('2팀 이상이 필요해요');
+      d.main = makeT(cur.data.settings.shuffle ? shuffle(ids) : ids); tab = 'bracket';
+    }
+    touch(); renderEvent();
+  };
+}
+
+/* 토너먼트 (main / ko 공용) */
+function viewTournament(v, key){
+  const T = cur.data[key];
+  if (!T) { v.innerHTML = `<div class="panel empty">팀 등록 탭에서 대진표를 먼저 만들어 주세요.</div>`; return; }
+  const B = buildBracket(T);
+  if (B.incomplete) return viewDraw(v, T, B);
+  const slot = 92, pad = 24, vstep = 88, leafH = 88;
+  const nodeY = r => 56 + (B.R - 1 - r) * vstep;
+  const leafTop = nodeY(0) + 74, H = leafTop + leafH + 18;
+  // 잎(팀 카드) 위치: 결승에서 아래로 훑으며 왼쪽부터 차례로
+  let leafCount = 0; const leaves = [];
+  const lay = (it, parent) => {
+    if (it.team) { const L = { id: it.team, x: pad + leafCount * slot + slot / 2, tag: parent.r > 0 }; leafCount++; leaves.push(L); return { x: L.x, y: leafTop, leaf: L }; }
+    const m = it.match, a = lay(m.x, m), b = lay(m.y, m);
+    m.cx = (a.x + b.x) / 2; m.kids = [a, b];
+    return { x: m.cx, y: nodeY(m.r) + 14 };
+  };
+  lay({ match: B.final }, { r: -1 });
+  const W = pad * 2 + leafCount * slot;
+  const colors = r => r === B.R - 1 ? 'var(--gold)' : r <= 1 ? 'var(--teal)' : 'var(--blue)';
+  let paths = '', html = '';
+  for (const ms of B.rounds) for (const m of ms) {
+    const y = nodeY(m.r), mid = y + 40;
+    paths += `M${m.cx},${y + 14}V${mid}`;
+    const xs = m.kids.map(k => k.x);
+    paths += `M${Math.min(...xs)},${mid}H${Math.max(...xs)}`;
+    m.kids.forEach(k => { paths += `M${k.x},${mid}V${k.y}`; });
+  }
+  leaves.forEach(L => {
+    const t = team(L.id);
+    const cls = ['leaf', B.losers.has(L.id) ? 'out' : '', B.champion === L.id ? 'win' : ''].join(' ');
+    html += `<div class="${cls}" style="left:${L.x - 39}px;top:${leafTop}px"><div class="no">${t.no}</div><div class="ln"></div>${t.players.map(p => `<div class="nm" title="${esc(p)}">${esc(p)}</div>`).join('')}${L.tag ? '<span class="byetag">부전승</span>' : ''}</div>`;
+  });
+  for (const ms of B.rounds) for (const m of ms) {
+    const ready = m.a && m.b;
+    html += `<button class="node ${ready ? '' : 'wait'} ${m.win ? 'done' : ''}" data-m="${m.key}" style="left:${m.cx}px;top:${nodeY(m.r)}px;background:${colors(m.r)};color:${colors(m.r)}" title="${roundNameB(B, m.r)} · ${ready ? '눌러서 결과 입력' : '앞 경기 결과를 기다려요'}"><span style="color:#fff">${m.no}</span></button>`;
+    if (m.win) html += `<div class="chip w" style="left:${m.cx + 20}px;top:${nodeY(m.r)}px">${esc(lbl(m.win))}${m.res && m.res.a !== '' && m.res.b !== '' && m.res.a != null ? ' · ' + esc(m.res.a) + ':' + esc(m.res.b) : ''}</div>`;
+  }
+  html += `<div class="flabel" style="left:${B.final.cx}px;top:${nodeY(B.R - 1) - 20}px">FINAL</div>`;
+  const doneN = Object.values(T.results).filter(x => x.w).length;
+  const hasDraw = oddRounds(T.order.length) > 0;
+  v.innerHTML = `<div class="panel">
+    ${B.champion ? `<div class="champ">🏆 우승 · ${esc(lbl(B.champion))}</div>` : ''}
+    <div class="row noprint" style="margin-bottom:8px"><span class="muted">${doneN} / ${B.total}경기 진행 · 번호를 눌러 점수와 승자를 입력해요</span><div class="spacer"></div>
+      <button class="btn sm ghost" id="redo">${hasDraw ? '부전승 뽑기 다시' : '대진 다시 섞기'}</button></div>
+    <div class="bwrap"><div class="bholder" id="bh"><div class="bscale" id="bs" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}" style="position:absolute;left:0;top:0"><path d="${paths}" fill="none" stroke="#9aa6c4" stroke-width="1.6"/></svg>${html}</div></div></div></div>`;
+  const fit = () => {
+    const wrap = $('.bwrap'); if (!wrap) return;
+    const s = Math.max(.55, Math.min(1, (wrap.clientWidth - 4) / W));
+    $('#bs').style.transform = `scale(${s})`; $('#bh').style.width = W * s + 'px'; $('#bh').style.height = H * s + 'px';
+  };
+  fit(); window.onresize = fit;
+  const byKey = {}; B.rounds.flat().forEach(m => byKey[m.key] = m);
+  document.querySelectorAll('.node').forEach(b => b.onclick = () => { const m = byKey[b.dataset.m]; if (m.a && m.b) openMatch(key, m, B); else toast('앞 경기가 끝나야 입력할 수 있어요'); });
+  $('#redo').onclick = () => {
+    if (Object.keys(T.results).length && !confirm('입력한 결과가 모두 지워져요. 계속할까요?')) return;
+    T.results = {};
+    if (hasDraw) T.byeIdx = []; else T.order = shuffle(T.order);
+    touch(); renderEvent();
+  };
+}
+
+/* 부전승 뽑기 */
+function viewDraw(v, T, B){
+  const left = B.need - B.got, first = B.drawRound === 0;
+  const names = B.items.map(itemLabel);
+  v.innerHTML = `<div class="panel draw">
+    <h2>🎲 부전승 뽑기</h2>
+    <p class="muted" style="margin:8px 0 0">${first ? `${T.order.length}팀이라 짝이 맞지 않아요. 뽑힌 팀은 첫 경기를 쉬고 바로 다음 경기로 올라가요.` : `${B.drawRound + 1}라운드도 ${B.items.length}자리라 짝이 안 맞아요. 한 자리를 뽑아 부전승으로 올려요.`}<br>앞으로 <b style="color:var(--ink)">${left}번</b> 더 뽑아야 해요.</p>
+    <div class="drawbox" id="dbox">${B.got ? '다음 부전승을 뽑아 보세요' : '버튼을 눌러 뽑기!'}</div>
+    <button class="btn gold" id="drawBtn" style="font-size:17px;padding:12px 28px">🎲 뽑기</button>
+    ${T.byeIdx.length ? `<div class="byechips">${T.byeIdx.map((i, n) => `<span class="byechip">✅ ${n + 1}번째 부전승 확정</span>`).join('')}</div>` : ''}
+    <div class="hint" style="margin-top:14px">뽑을 수 있는 ${first ? '팀' : '자리'}: ${names.map(esc).join(' / ')}</div></div>`;
+  $('#drawBtn').onclick = () => {
+    if (tourneyBusy) return; tourneyBusy = true; $('#drawBtn').disabled = true;
+    const box = $('#dbox'); const pick = Math.floor(Math.random() * names.length);
+    const iv = setInterval(() => { box.textContent = names[Math.floor(Math.random() * names.length)]; }, 70);
+    setTimeout(() => {
+      clearInterval(iv); box.textContent = '🎉 ' + names[pick] + ' 부전승!'; box.classList.add('pop');
+      T.byeIdx.push(pick); T.results = {}; touch();
+      setTimeout(() => { tourneyBusy = false; renderEvent(); }, 1300);
+    }, 1600);
+  };
+}
+
+/* 경기 결과 입력 창 */
+function openMatch(key, m, B){
+  const T = cur.data[key];
+  let w = m.res?.w || null;
+  const root = $('#modalRoot');
+  root.innerHTML = `<div class="ov" id="ov"><div class="modal">
+    <h2>${m.no}경기 · ${roundNameB(B, m.r)}</h2><div class="muted" style="font-size:13px">점수를 넣으면 높은 쪽이 자동으로 승자가 돼요. 점수 없이 승자만 눌러도 괜찮아요.</div>
+    ${['a','b'].map(s => `<div class="mteam"><button class="who ${w === s ? 'on' : ''}" data-w="${s}">${(team(m[s]).players).map(esc).join('<br>')}<div class="muted" style="font-size:12px;font-weight:400">${w === s ? '✔ 승리' : '눌러서 승자로'}</div></button><input type="number" inputmode="numeric" id="sc_${s}" placeholder="점수" value="${esc(m.res?.[s] ?? '')}"></div>`).join('')}
+    <div class="row" style="margin-top:16px"><button class="btn danger sm" id="mClear">결과 지우기</button><div class="spacer"></div><button class="btn" id="mCancel">닫기</button><button class="btn primary" id="mSave">저장</button></div></div></div>`;
+  const close = () => { root.innerHTML = ''; };
+  const sync = () => document.querySelectorAll('.who').forEach(b => { const on = b.dataset.w === w; b.classList.toggle('on', on); b.querySelector('div').textContent = on ? '✔ 승리' : '눌러서 승자로'; });
+  document.querySelectorAll('.who').forEach(b => b.onclick = () => { w = b.dataset.w; sync(); });
+  ['a','b'].forEach(s => $('#sc_' + s).oninput = () => { const a = $('#sc_a').value, b = $('#sc_b').value; if (a !== '' && b !== '' && +a !== +b) { w = +a > +b ? 'a' : 'b'; sync(); } });
+  $('#mCancel').onclick = close; $('#ov').onclick = e => { if (e.target.id === 'ov') close(); };
+  $('#mClear').onclick = () => { delete T.results[m.key]; clearDown(T, m); touch(); close(); renderEvent(); };
+  $('#mSave').onclick = () => {
+    if (!w) return toast('승자를 골라 주세요');
+    const prev = T.results[m.key]?.w;
+    if (prev && prev !== w) clearDown(T, m);
+    T.results[m.key] = { w, a: $('#sc_a').value, b: $('#sc_b').value };
+    touch(); close(); renderEvent();
+  };
+}
+
+/* 조별리그 */
+function viewLeague(v){
+  const L = cur.data.league, S = cur.data.settings;
+  if (!L) { v.innerHTML = `<div class="panel empty">팀 등록 탭에서 조를 먼저 편성해 주세요.</div>`; return; }
+  let no = 0;
+  const done = leagueDone(L);
+  const total = L.groups.reduce((s, g) => s + g.matches.length, 0), fin = L.groups.reduce((s, g) => s + g.matches.filter(validScore).length, 0);
+  v.innerHTML = `<div class="row noprint" style="margin-bottom:12px"><span class="muted">${fin} / ${total}경기 진행 · 점수를 넣으면 순위가 바로 계산돼요 (이긴 횟수 → 득실차 → 득점 순)</span><div class="spacer"></div>
+    ${S.withKo ? `<button class="btn gold" id="toKo">${cur.data.ko ? '토너먼트 보기' : '🏆 토너먼트로 넘어가기'}</button>` : ''}</div>
+    <div class="groups">${L.groups.map(g => {
+      const st = standings(g);
+      const rows = st.map((r, i) => `<tr class="${S.withKo && i < S.advance ? 'adv' : ''}"><td>${i + 1}</td><td class="nm">${esc(lbl(r.id))}</td><td>${r.p}</td><td>${r.w}</td><td>${r.l}</td><td>${r.pf - r.pa > 0 ? '+' : ''}${r.pf - r.pa}</td></tr>`).join('');
+      let lastR = 0;
+      const ms = g.matches.map(m => {
+        no++; const head = m.round !== lastR ? `<div class="rtag">${m.round}라운드</div>` : ''; lastR = m.round;
+        const ok = validScore(m), bad = m.sa !== '' && m.sb !== '' && +m.sa === +m.sb;
+        return `${head}<div class="mrow ${bad ? 'bad' : ''}"><span class="mn">${no}</span><span class="ta ${ok && +m.sa > +m.sb ? 'win' : ''}">${esc(lbl(m.a))}</span>
+          <input type="number" inputmode="numeric" data-g="${g.id}" data-m="${m.id}" data-s="sa" value="${esc(m.sa)}"><span class="muted">:</span>
+          <input type="number" inputmode="numeric" data-g="${g.id}" data-m="${m.id}" data-s="sb" value="${esc(m.sb)}"><span class="tb ${ok && +m.sb > +m.sa ? 'win' : ''}">${esc(lbl(m.b))}</span></div>`;
+      }).join('');
+      return `<div class="panel gcard"><h2>${g.name} <span class="muted" style="font-size:14px">${g.teamIds.length}팀</span></h2>
+        <table><tr><th>순위</th><th style="text-align:left">팀</th><th>경기</th><th>승</th><th>패</th><th>득실</th></tr>${rows}</table>
+        ${S.withKo ? `<div class="hint">초록색 줄이 토너먼트 진출(조 ${S.advance}위까지)</div>` : ''}${ms}</div>`;
+    }).join('')}</div>`;
+  v.querySelectorAll('.mrow input').forEach(inp => inp.onchange = () => {
+    const g = L.groups.find(x => x.id === inp.dataset.g), m = g.matches.find(x => x.id === inp.dataset.m);
+    m[inp.dataset.s] = inp.value; touch();
+    const y = window.scrollY; viewLeague(v); window.scrollTo(0, y);
+  });
+  const ko = $('#toKo'); if (ko) ko.onclick = () => { if (cur.data.ko) { tab = 'ko'; renderEvent(); } else { tab = 'ko'; renderEvent(); } };
+}
+
+/* 리그 → 토너먼트 */
+function viewKo(v){
+  const d = cur.data, L = d.league, S = d.settings;
+  if (d.ko) return viewTournament(v, 'ko');
+  if (!L) { v.innerHTML = `<div class="panel empty">먼저 조별리그를 만들어 주세요.</div>`; return; }
+  const done = leagueDone(L), order = koOrder(L, S.advance);
+  v.innerHTML = `<div class="panel"><h2>🏆 토너먼트로 넘어가기</h2>
+    <p class="muted">각 조 <b style="color:var(--ink)">${S.advance}위까지</b> 총 <b style="color:var(--ink)">${order.length}팀</b>이 올라가요. 같은 조 팀이 첫 경기에서 만나지 않도록 짝을 지어요.</p>
+    ${done ? '' : `<div class="banner" style="margin:10px 0">아직 끝나지 않은 조별리그 경기가 있어요. 지금 순위 기준으로 미리 볼 수 있지만, 확정하면 이 명단으로 고정돼요.</div>`}
+    <div class="tlist" style="margin:12px 0">${order.map((id, i) => `<div class="tchip"><b>${team(id).no}</b>${team(id).players.map(esc).join('<br>')}</div>`).join('')}</div>
+    <div class="row"><label class="muted">조별 진출 팀 수</label><div class="seg" style="max-width:200px" id="advSeg">${[1,2].map(n => `<button data-n="${n}" class="${S.advance === n ? 'on' : ''}">${n}팀</button>`).join('')}</div><div class="spacer"></div>
+    <button class="btn gold" id="mk">${oddRounds(order.length) ? '토너먼트 만들기 (부전승 뽑기 포함)' : '토너먼트 만들기'}</button></div></div>`;
+  document.querySelectorAll('#advSeg button').forEach(b => b.onclick = () => { S.advance = +b.dataset.n; touch(); viewKo(v); });
+  $('#mk').onclick = () => {
+    if (order.length < 2) return toast('진출 팀이 2팀 이상이어야 해요');
+    d.ko = makeT(order); touch(); renderEvent();
+  };
+}
+
+/* ---- 설정 창 ---- */
+function openSettings(isNew){
+  const ev = isNew ? { name:'', sport:'badminton', format:'tournament', data:{ settings:{ subtitle:'', groupSize:4, advance:2, withKo:true, font:'dohyeon', shuffle:false } } } : cur;
+  const S = ev.data.settings;
+  const locked = !isNew && structureExists();
+  const st = { sport: ev.sport, format: ev.format, group: S.groupSize, adv: S.advance, ko: S.withKo !== false, font: S.font || 'dohyeon' };
+  const root = $('#modalRoot');
+  const seg = (id, items, val, dis) => `<div class="seg" id="${id}">${items.map(([k, t]) => `<button data-k="${k}" class="${String(val) === String(k) ? 'on' : ''}" ${dis ? 'disabled' : ''}>${t}</button>`).join('')}</div>`;
+  const draw = () => {
+    root.innerHTML = `<div class="ov" id="ov"><div class="modal">
+      <h2>${isNew ? '새 경기 만들기' : '경기 설정'}</h2>
+      <label class="f">경기 이름</label><input type="text" id="sName" value="${esc(ev.name)}" placeholder="예: 3학년 남학생 배드민턴 대회">
+      <label class="f">종목</label>${seg('sSport', Object.entries(SPORTS).map(([k, v]) => [k, v.e + ' ' + v.n]), st.sport)}
+      <label class="f">방식 ${locked ? '<span class="muted">(대진표가 만들어진 뒤에는 바꿀 수 없어요)</span>' : ''}</label>${seg('sFormat', [['tournament','토너먼트'],['league','조별리그']], st.format, locked)}
+      ${st.format === 'league' ? `
+        <label class="f">조당 팀 수 (3~5팀)</label>${seg('sGroup', [[3,'3팀'],[4,'4팀'],[5,'5팀']], st.group, locked)}
+        <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sKo" ${st.ko ? 'checked' : ''}> 조별리그 뒤에 토너먼트로 이어가기</label>
+        ${st.ko ? `<label class="f">조별 진출 팀 수</label>${seg('sAdv', [[1,'조 1위'],[2,'조 2위까지']], st.adv)}` : ''}` : ''}
+      <label class="f">부제목 <span class="muted">(비우면 기본 문구)</span></label><input type="text" id="sSub" value="${esc(S.subtitle)}" placeholder="${st.format === 'league' ? 'LEAGUE' : 'TOURNAMENT BRACKET'}">
+      <label class="f">제목 글꼴</label>${seg('sFont', FONTS.map(f => [f.key, f.name]), st.font)}
+      <div class="row" style="margin-top:20px">${isNew ? '' : '<button class="btn danger sm" id="sDel">이 경기 삭제</button>'}<div class="spacer"></div><button class="btn" id="sCancel">닫기</button><button class="btn primary" id="sSave">${isNew ? '만들기' : '저장'}</button></div></div></div>`;
+    const bind = (id, key, num) => document.querySelectorAll('#' + id + ' button').forEach(b => b.onclick = () => { keep(); st[key] = num ? +b.dataset.k : b.dataset.k; if (key === 'font') { document.documentElement.style.setProperty('--title-font', FONTS.find(f => f.key === st.font).css); } draw(); });
+    bind('sSport', 'sport'); bind('sFormat', 'format'); bind('sGroup', 'group', true); bind('sAdv', 'adv', true); bind('sFont', 'font');
+    const ko = $('#sKo'); if (ko) ko.onchange = () => { keep(); st.ko = ko.checked; draw(); };
+    $('#sCancel').onclick = close; $('#ov').onclick = e => { if (e.target.id === 'ov') close(); };
+    const del = $('#sDel'); if (del) del.onclick = () => { if (confirm('이 경기를 삭제할까요? 되돌릴 수 없어요.')) { const id = cur.id; root.innerHTML = ''; removeEvent(id).then(() => { cur = null; location.hash = '#/'; renderHome(); }); } };
+    $('#sSave').onclick = save;
+  };
+  let kept = { name: ev.name, sub: S.subtitle };
+  const keep = () => { const n = $('#sName'), s = $('#sSub'); if (n) kept.name = n.value; if (s) kept.sub = s.value; ev.name = kept.name; S.subtitle = kept.sub; };
+  const close = () => { root.innerHTML = ''; if (!isNew) applyFont(); };
+  const save = () => {
+    keep();
+    const name = kept.name.trim() || (SPORTS[st.sport].n + ' ' + (st.format === 'league' ? '조별리그' : '토너먼트'));
+    const o = isNew ? { id: uid(), created_at: new Date().toISOString(), data: { settings: {}, teams: [], league: null, main: null, ko: null } } : cur;
+    o.name = name; o.sport = st.sport; o.format = st.format;
+    Object.assign(o.data.settings, { subtitle: kept.sub.trim(), groupSize: st.group, advance: st.adv, withKo: st.ko, font: st.font });
+    cur = o; root.innerHTML = ''; touch(); applyFont();
+    if (isNew) { tab = 'teams'; location.hash = '#/e/' + encodeURIComponent(o.id); } else renderEvent();
+  };
+  draw();
+}
+
+/* ===== 시작 ===== */
+window.addEventListener('hashchange', route);
+window.addEventListener('beforeunload', () => { if (dirty) flush(); });
+(async () => {
+  $('#app').innerHTML = shell('<div class="panel empty">불러오는 중…</div>');
+  await loadEvents(); route();
+})();
+</script>
+</body>
+</html>

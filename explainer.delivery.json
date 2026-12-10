@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "98934fbe-4a35-4aaa-81b1-01c02f752934",
+  "status": "current",
+  "command": "deliver",
+  "type": "explainer",
+  "input": "C:\\Users\\user\\Projects\\bracket\\.archify\\explainer-bracket-20261210-130000\\candidate.archify.md",
+  "output": "C:\\Users\\user\\Projects\\bracket\\explainer.html",
+  "specification": {
+    "sha256": "9fec2682fbd13d13c26acf23dd4871b255313d4f803cee2f1d63c9e9845a2047",
+    "bytes": 5313
+  },
+  "artifact": {
+    "sha256": "700a381c21033f5c2dd69990c3eae291b8dcc06700b77a9fc2a4ce1050ac55ea",
+    "bytes": 1035937
+  },
+  "explainer": {
+    "preparedSha256": "1d173e3b5ba61f94e8508b43a0660b58336f20041fa4a8839bc3e45153b915ff",
+    "dependencies": [
+      {
+        "kind": "diagram-spec",
+        "id": "league-to-ko",
+        "inline": true,
+        "sha256": "a8c199cdff6a83300e498485bb364e7ef3b72a1f6165f0e11f31a75e5853b8bc",
+        "bytes": 1512
+      },
+      {
+        "kind": "diagram-spec",
+        "id": "save-flow",
+        "inline": true,
+        "sha256": "100c08a6800ed68a4a9584479b64ce79c8762378834b558c7c066e34d4c3ab87",
+        "bytes": 896
+      }
+    ]
+  }
+}
